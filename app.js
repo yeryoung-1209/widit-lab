@@ -184,13 +184,13 @@ function dialDown(e){if(cur!=='quiz')return;const pt=toStage(e);if(pt.y<560)retu
   drag={vel:0,x:pt.x,y:pt.y,p0:p,t:performance.now(),hist:[{x:pt.x,t:performance.now()}],moved:false};target=null;settled=false;v=0;touched=true;$('#dialHint').style.opacity=0;
   try{dialEl.setPointerCapture(e.pointerId)}catch(_){} }
 function dialMove(e){if(!drag)return;const pt=toStage(e);const dx=pt.x-drag.x;if(Math.abs(dx)>6)drag.moved=true;
-  let np=drag.p0-dx/ARC; // rubber band
+  let np=drag.p0-dx/(ARC*1.35); // 묵직하게: 손가락 이동 대비 회전량 축소
   if(np<0)np=-(1-1/(1+(-np)*.6))/.6*.6; if(np>6)np=6+(1-1/(1+(np-6)*.6));
   p=np;const now=performance.now();const hl=drag.hist[drag.hist.length-1];if(hl&&now>hl.t)drag.vel=drag.vel*.6+Math.abs(pt.x-hl.x)/(now-hl.t)*1000/ARC*.4;drag.hist.push({x:pt.x,t:now});while(drag.hist.length>6)drag.hist.shift();}
 function dialUp(e){if(!drag)return;const pt=toStage(e);
   if(!drag.moved){ // tap to select
     const dx=pt.x-CX,dy=pt.y-CY;const ang=Math.atan2(dx,-dy);target=clamp(Math.round(p+ang/SP),0,6);v=0;
-  }else{const h=drag.hist,a=h[0],b=h[h.length-1];const dt=Math.max(16,b.t-a.t);v=-(b.x-a.x)/dt*1000/ARC;v=clamp(v,-30,30);target=null;}
+  }else{const h=drag.hist,a=h[0],b=h[h.length-1];const dt=Math.max(16,b.t-a.t);v=-(b.x-a.x)/dt*1000/(ARC*1.35)*.45;v=clamp(v,-6,6);target=null;}
   drag=null;}
 dialEl.addEventListener('pointerdown',dialDown);dialEl.addEventListener('pointermove',dialMove);
 dialEl.addEventListener('pointerup',dialUp);dialEl.addEventListener('pointercancel',dialUp);
@@ -199,12 +199,12 @@ let lastT=performance.now();
 function physics(dt){
   if(drag)return;
   if(target==null){
-    v*=Math.exp(-3.2*dt);
+    v*=Math.exp(-7*dt);
     // detent magnet
     const n=Math.round(p);v+=(n-p)*28*dt*(Math.abs(v)<4?1:.2);
     if(p<0)v+=(-p)*160*dt; if(p>6)v-=(p-6)*160*dt;
     p+=v*dt;
-    if(Math.abs(v)<1.6){target=clamp(Math.round(p),0,6);}
+    if(Math.abs(v)<2.2){target=clamp(Math.round(p),0,6);}
   }else{
     const k=210,c=2*Math.sqrt(k)*.62;const a=k*(target-p)-c*v;v+=a*dt;p+=v*dt;
     if(Math.abs(target-p)<.002&&Math.abs(v)<.02){p=target;v=0;if(!settled){settled=true;onSettle();}}
