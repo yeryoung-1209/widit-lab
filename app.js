@@ -81,9 +81,9 @@ function ratchet(dt){if(!AC){prevTP=p;return;}const TP=p*12; // 12 눈금 / 선�
   const span=Math.abs(b-a);const per=Math.abs(b-a)/Math.max(dt,.001)/12;const base=AC.currentTime+.012;let cnt=0;
   for(;dir>0?k<=end:k>=end;k+=dir){if(++cnt>24)break;const frac=Math.abs(k-a)/span;
     const major=((k%12)+12)%12===0&&k>=0&&k<=72;const inR=k>=0&&k<=72;
-    const vol=(major?.55:.3)*(inR?1:.5)*clamp(1.1-per*.02,.65,1.1);
+    const vol=.3*(inR?1:.5)*clamp(1.1-per*.02,.65,1.1);
     rclick(base+frac*dt,vol,1);}}
-function latch(){if(!AC)return;const t=AC.currentTime+.005;rclick(t,.5,1);}
+function latch(){if(!AC)return;const t=AC.currentTime+.005;rclick(t,.3,1);}
 function tone(f,dl=0,dur=.5,vol=.12,type='sine'){if(!AC)return;const t=AC.currentTime+dl;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05);}
 const chimeStart=()=>{tone(523.25,0,.6,.1);tone(783.99,.07,.7,.09);tone(1046.5,.14,.9,.07);};
