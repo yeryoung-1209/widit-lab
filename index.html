@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Widit Lab">
+<meta name="theme-color" content="#000000">
+<meta name="format-detection" content="telephone=no">
+<title>Widit Behavior Lab</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<link rel="icon" href="assets/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zalando+Sans:wght@300;400;500;600;700&family=Geist+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+
+  <!-- START -->
+  <section id="start" class="screen on">
+    <div class="grid"></div>
+    <div class="glow"></div>
+    <canvas id="startCanvas"></canvas>
+    <div class="bar top">Widit Behavior Lab 001</div>
+    <div class="hud" id="hudObj">OBJ <span id="objN">01</span> / 07<b id="objName">The Decision Weaver</b></div>
+    <div class="hud" id="hudScan">SCAN<b id="scanPct">0%</b><div class="track"><i id="scanBar"></i></div></div>
+    <div class="hud" id="hudData"></div>
+    <div class="tapcta"><div class="en">Tap Anywhere To Start</div><div class="ko">화면을 눌러 나의 쇼핑 유형을 알아보세요</div></div>
+    <div class="bar bot">WHAT KIND OF SHOPPER ARE YOU?</div>
+  </section>
+
+  <!-- QUESTIONS -->
+  <section id="quiz" class="screen">
+    <canvas id="dialCanvas"></canvas>
+    <div class="qhead"><div class="logo">WIDIT</div><span>Behavior Lab</span></div>
+    <div id="prog"><div class="ln"></div><div class="fill"></div></div>
+    <div class="qtext pre" id="qtext">
+      <div class="qnum"><span id="qn">01</span><small>/ 06</small></div>
+      <div class="qcat" id="qcat"></div>
+      <div class="qko" id="qko"></div>
+      <div class="qen" id="qen"></div>
+    </div>
+    <button id="nextBtn" class="hide"><span id="nextTxt">Next</span></button>
+    <div id="dialHint">Drag to rotate</div>
+  </section>
+
+  <!-- LOADING -->
+  <section id="loading" class="screen">
+    <canvas id="loadCanvas"></canvas>
+    <div class="lfade t"></div><div class="lfade b"></div>
+    <div class="lchrome">
+      <div class="logo">WIDIT</div>
+      <div id="lStage">01 / 03</div>
+      <div class="lbot"><div id="lLabel">Reading behavior data</div><div id="lPct">000%</div><div class="lbar"><i id="lBar"></i></div></div>
+    </div>
+  </section>
+
+  <!-- RESULT -->
+  <section id="result" class="screen">
+    <div id="rScroll"></div>
+    <div class="dock">
+      <div class="pl" id="dockBar"></div>
+      <div class="cd"><b id="cdN">30</b>초 후 처음 화면으로 돌아갑니다</div>
+      <button class="btn o" id="gbBtn">방명록 남기기</button>
+      <button class="btn d" id="homeBtn">처음으로</button>
+    </div>
+  </section>
+
+  <!-- GUESTBOOK -->
+  <div id="gb">
+    <div class="dim"></div>
+    <div class="sheet">
+      <button class="gbx" id="gbClose">×</button>
+      <div class="gbl">
+        <div class="lab">Guestbook</div>
+        <div class="h2">위딧에게 한마디<br>남겨주세요</div>
+        <span class="chip" id="gbType"></span>
+        <textarea id="gbMsg" maxlength="80" placeholder="전시는 어떠셨나요?"></textarea>
+        <input id="gbName" maxlength="12" placeholder="이름 또는 닉네임 (선택)">
+        <div class="row"><button class="btn d" id="gbSend">남기기</button></div>
+      </div>
+      <div class="gbr" id="gbList"></div>
+    </div>
+  </div>
+
+  <div id="wipe"></div>
+  <div id="toast"></div>
+</div>
+<div id="rotateMsg">iPad를 가로로 돌려주세요</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
