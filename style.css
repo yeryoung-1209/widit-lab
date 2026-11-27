@@ -168,11 +168,11 @@ canvas{display:block}
 .chem .o{font-size:19px;color:var(--gray);margin-top:8px;font-weight:500}
 .widit{position:relative;margin-top:56px;height:640px;border-radius:32px;overflow:hidden;background:#F4F6FC}
 .widit>img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:center 30%}
-.widit .wf{position:absolute;right:36px;width:400px;padding:28px 32px}
+.widit .wf{position:absolute;left:36px;width:400px;padding:28px 32px}
 .widit .wf .r{font-family:var(--en);font-size:15px;color:var(--blue);font-weight:500}
 .widit .wf h4{font-size:26px;font-weight:700;margin-top:6px}
 .widit .wf p{font-size:19px;line-height:1.5;color:#4A4F5A;margin-top:10px;white-space:pre-line;font-weight:500}
-.widit .wf.a{top:40px}.widit .wf.b{top:290px}
+.widit .wf.a{top:40px}.widit .wf.b{top:250px}
 .pcard{margin-top:56px;border-radius:32px;background:#0B0C12;color:#fff;height:520px;position:relative;overflow:hidden;display:flex;align-items:center;padding:0 90px;gap:70px}
 .pcard::before{content:'';position:absolute;right:-100px;top:-160px;width:700px;height:700px;border-radius:50%;background:radial-gradient(circle,rgba(56,96,255,.5),transparent 65%)}
 .pcard .pc{width:300px;height:420px;border-radius:22px;flex:none;position:relative;background:linear-gradient(160deg,#E4E9FF,#fff 60%);color:var(--ink);padding:24px;box-shadow:0 40px 80px rgba(0,0,0,.5);transform:rotate(-4deg);animation:tilt 6s ease-in-out infinite}
