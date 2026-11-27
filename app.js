@@ -62,24 +62,19 @@ function detent(vol=.3){if(!AC)return;const t=AC.currentTime;
   const n=AC.createBufferSource();n.buffer=noise();const nf=AC.createBiquadFilter();nf.type='lowpass';nf.frequency.value=900;const ng=AC.createGain();
   ng.gain.setValueAtTime(vol*.35,t);ng.gain.exponentialRampToValueAtTime(.0001,t+.02);n.connect(nf);nf.connect(ng);ng.connect(master);n.start(t);n.stop(t+.03);}
 
-/* 빠른 회전용 사운드: 선택지마다 음이 다른 '통' + 회전 속도에 따라 커지는 바람결 레이어 */
+/* 다이얼 사운드: 천천히 → 선택지마다 부드러운 음 / 빠르게 → 끊김 없이 음높이가 따라 미끄러지는 글라이드 */
 const NOTE=[392,440,523.25,587.33,659.25,783.99,880];
+const noteAt=x=>{x=clamp(x,0,6);const i=Math.floor(x),f=x-i;return i>=6?NOTE[6]:NOTE[i]*Math.pow(NOTE[i+1]/NOTE[i],f);};
 let lastNoteT=0;
-function note(i,vol=.16){if(!AC)return;const t=AC.currentTime;const f=NOTE[clamp(i,0,6)];const dense=t-lastNoteT<.09;lastNoteT=t;const v=dense?vol*.6:vol;
-  [[f,'sine',1,.32],[f*2,'triangle',.22,.16],[f*3.01,'sine',.08,.09]].forEach(([fr,ty,m,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=fr;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*m,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02);});
-  const b=AC.createOscillator(),bg=AC.createGain();b.type='sine';b.frequency.setValueAtTime(170,t);b.frequency.exponentialRampToValueAtTime(90,t+.06);
-  bg.gain.setValueAtTime(v*.8,t);bg.gain.exponentialRampToValueAtTime(.0001,t+.08);b.connect(bg);bg.connect(master);b.start(t);b.stop(t+.1);}
+function note(i,vol=.12){if(!AC)return;const t=AC.currentTime;if(t-lastNoteT<.11)return;lastNoteT=t;const f=NOTE[clamp(i,0,6)];
+  [[f,1,.45],[f*2,.12,.25]].forEach(([fr,m,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=fr;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*m,t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.03);});}
 let SPIN=null;
-function spinInit(){if(!AC||SPIN)return;const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);let l=0;
-  for(let i=0;i<len;i++){l=l*.97+(Math.random()*2-1)*.03;d[i]=l*6;} // brown-ish noise: 부드러운 바람결
-  const n=AC.createBufferSource();n.buffer=buf;n.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.2;bp.frequency.value=400;
-  const g=AC.createGain();g.gain.value=0;n.connect(bp);bp.connect(g);g.connect(master);n.start();
-  const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.value=110;og.gain.value=0;o.connect(og);og.connect(master);o.start();
-  SPIN={g,bp,o,og};}
-function spinUpdate(speed){if(!AC)return;spinInit();if(!SPIN)return;const t=AC.currentTime;const k=cur==='quiz'?clamp((speed-.6)/10,0,1):0;
-  SPIN.g.gain.setTargetAtTime(k*.22,t,.06);SPIN.bp.frequency.setTargetAtTime(300+k*900,t,.08);
-  SPIN.og.gain.setTargetAtTime(k*.035,t,.08);SPIN.o.frequency.setTargetAtTime(90+k*120,t,.1);}
+function spinInit(){if(!AC||SPIN)return;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;const g=AC.createGain();g.gain.value=0;lp.connect(g);g.connect(master);
+  const o1=AC.createOscillator(),o2=AC.createOscillator(),g2=AC.createGain();o1.type='sine';o2.type='sine';g2.gain.value=.15;
+  o1.connect(lp);o2.connect(g2);g2.connect(lp);o1.start();o2.start();SPIN={g,o1,o2};}
+function spinUpdate(speed){if(!AC)return;spinInit();if(!SPIN)return;const t=AC.currentTime;const k=cur==='quiz'?clamp((speed-2.5)/8,0,1):0;
+  const f=noteAt(p);SPIN.o1.frequency.setTargetAtTime(f,t,.03);SPIN.o2.frequency.setTargetAtTime(f*2,t,.03);SPIN.g.gain.setTargetAtTime(k*.09,t,k>0?.05:.12);}
 function tone(f,dl=0,dur=.5,vol=.12,type='sine'){if(!AC)return;const t=AC.currentTime+dl;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05);}
 const chimeStart=()=>{tone(523.25,0,.6,.1);tone(783.99,.07,.7,.09);tone(1046.5,.14,.9,.07);};
@@ -206,14 +201,11 @@ function physics(dt){
     if(Math.abs(target-p)<.002&&Math.abs(v)<.02){p=target;v=0;if(!settled){settled=true;onSettle();}}
   }
 }
-function onSettle(){if(intro){intro=0;return;}note(Math.round(p),.12);tone(NOTE[clamp(Math.round(p),0,6)]*1.5,.06,.4,.04);buzz(12);flash=1;ripples.push({t:0});}
+function onSettle(){if(intro){intro=0;return;}lastNoteT=0;note(Math.round(p),.11);buzz(12);flash=1;ripples.push({t:0});}
 function haptics(now){
-  const tk=Math.floor(p*3+.0001);const ik=Math.round(p);const sp=Math.abs(v);
-  // 천천히 돌릴 때만 잔눈금 '톡' (빠르면 바람결 레이어가 대신함)
-  if(lastTickK!==null&&tk!==lastTickK&&ik===lastIntK&&sp<4&&!intro&&now-lastSnd>60){tick(.05);lastSnd=now;}
-  if(lastIntK!==null&&ik!==lastIntK&&ik>=0&&ik<=6){if(!intro){note(ik,clamp(.13+sp*.004,.13,.18));lastSnd=now;buzz(6);}flash=Math.max(flash,.7);shake=1;}
-  lastTickK=tk;lastIntK=ik;
-  spinUpdate(drag?Math.abs(drag.vel||0):sp);
+  const ik=Math.round(p);const sp=drag?Math.abs(drag.vel||0):Math.abs(v);
+  if(lastIntK!==null&&ik!==lastIntK&&ik>=0&&ik<=6){if(!intro&&sp<5){note(ik,.12);buzz(6);}flash=Math.max(flash,.7);shake=sp<5?1:.4;}
+  lastIntK=ik;spinUpdate(intro?0:sp);
 }
 function drawDial(now,dt){
   physics(dt);haptics(now);
