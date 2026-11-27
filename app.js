@@ -44,6 +44,42 @@ function thump(vol=.5){ // 스냅: 맑은 유리 '틱' (드럼 대신)
   [[2637,.09,1],[3951,.06,.5],[5274,.035,.25]].forEach(([f,d,m])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;
     g.gain.setValueAtTime(vol*.14*m,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02);});
   click(vol*.3,6000,.006);}
+
+/* 다이얼 디텐트 — 묵직한 기계식 노브 느낌 (고음 노이즈 없이 톤 위주) */
+function tick(vol=.1){if(!AC)return;const t=AC.currentTime;const det=1+(Math.random()-.5)*.04;
+  const o=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=1800;
+  o.type='triangle';o.frequency.setValueAtTime(620*det,t);o.frequency.exponentialRampToValueAtTime(240*det,t+.022);
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.03);o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+.04);}
+function detent(vol=.3){if(!AC)return;const t=AC.currentTime;
+  // body
+  const b=AC.createOscillator(),bg=AC.createGain();b.type='sine';b.frequency.setValueAtTime(310,t);b.frequency.exponentialRampToValueAtTime(120,t+.05);
+  bg.gain.setValueAtTime(vol*.9,t);bg.gain.exponentialRampToValueAtTime(.0001,t+.07);b.connect(bg);bg.connect(master);b.start(t);b.stop(t+.08);
+  // latch
+  const o=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();f.type='lowpass';f.frequency.value=2600;o.type='triangle';
+  o.frequency.setValueAtTime(1350,t);o.frequency.exponentialRampToValueAtTime(700,t+.02);g.gain.setValueAtTime(vol*.45,t);g.gain.exponentialRampToValueAtTime(.0001,t+.028);
+  o.connect(f);f.connect(g);g.connect(master);o.start(t);o.stop(t+.04);
+  // soft felt noise (low only)
+  const n=AC.createBufferSource();n.buffer=noise();const nf=AC.createBiquadFilter();nf.type='lowpass';nf.frequency.value=900;const ng=AC.createGain();
+  ng.gain.setValueAtTime(vol*.35,t);ng.gain.exponentialRampToValueAtTime(.0001,t+.02);n.connect(nf);nf.connect(ng);ng.connect(master);n.start(t);n.stop(t+.03);}
+
+/* 빠른 회전용 사운드: 선택지마다 음이 다른 '통' + 회전 속도에 따라 커지는 바람결 레이어 */
+const NOTE=[392,440,523.25,587.33,659.25,783.99,880];
+let lastNoteT=0;
+function note(i,vol=.16){if(!AC)return;const t=AC.currentTime;const f=NOTE[clamp(i,0,6)];const dense=t-lastNoteT<.09;lastNoteT=t;const v=dense?vol*.6:vol;
+  [[f,'sine',1,.32],[f*2,'triangle',.22,.16],[f*3.01,'sine',.08,.09]].forEach(([fr,ty,m,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=fr;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v*m,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02);});
+  const b=AC.createOscillator(),bg=AC.createGain();b.type='sine';b.frequency.setValueAtTime(170,t);b.frequency.exponentialRampToValueAtTime(90,t+.06);
+  bg.gain.setValueAtTime(v*.8,t);bg.gain.exponentialRampToValueAtTime(.0001,t+.08);b.connect(bg);bg.connect(master);b.start(t);b.stop(t+.1);}
+let SPIN=null;
+function spinInit(){if(!AC||SPIN)return;const len=AC.sampleRate*2,buf=AC.createBuffer(1,len,AC.sampleRate),d=buf.getChannelData(0);let l=0;
+  for(let i=0;i<len;i++){l=l*.97+(Math.random()*2-1)*.03;d[i]=l*6;} // brown-ish noise: 부드러운 바람결
+  const n=AC.createBufferSource();n.buffer=buf;n.loop=true;const bp=AC.createBiquadFilter();bp.type='bandpass';bp.Q.value=1.2;bp.frequency.value=400;
+  const g=AC.createGain();g.gain.value=0;n.connect(bp);bp.connect(g);g.connect(master);n.start();
+  const o=AC.createOscillator(),og=AC.createGain();o.type='sine';o.frequency.value=110;og.gain.value=0;o.connect(og);og.connect(master);o.start();
+  SPIN={g,bp,o,og};}
+function spinUpdate(speed){if(!AC)return;spinInit();if(!SPIN)return;const t=AC.currentTime;const k=cur==='quiz'?clamp((speed-.6)/10,0,1):0;
+  SPIN.g.gain.setTargetAtTime(k*.22,t,.06);SPIN.bp.frequency.setTargetAtTime(300+k*900,t,.08);
+  SPIN.og.gain.setTargetAtTime(k*.035,t,.08);SPIN.o.frequency.setTargetAtTime(90+k*120,t,.1);}
 function tone(f,dl=0,dur=.5,vol=.12,type='sine'){if(!AC)return;const t=AC.currentTime+dl;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05);}
 const chimeStart=()=>{tone(523.25,0,.6,.1);tone(783.99,.07,.7,.09);tone(1046.5,.14,.9,.07);};
@@ -129,7 +165,7 @@ function setupQuestion(i,first){
   if(first)fill();else{qt.classList.add('out');setTimeout(fill,380);}
   $('#nextTxt').textContent=i===5?'Analyze':'Next';
   p=answers[i]!=null?answers[i]:3; p+= first?-5:4; v=0; target=answers[i]!=null?answers[i]:3; settled=false; intro=1;
-  lastTickK=Math.floor(p*6);lastIntK=Math.round(p);
+  lastTickK=Math.floor(p*3);lastIntK=Math.round(p);
   updateProg();
 }
 function buildProg(){const pr=$('#prog');pr.querySelectorAll('.d,.a').forEach(n=>n.remove());
@@ -141,12 +177,12 @@ function updateProg(){const ds=[...document.querySelectorAll('#prog .d')],as=[..
   $('#prog .fill').style.width=(qi/5*518)+'px';}
 const dialEl=$('#dialCanvas');
 function dialDown(e){if(cur!=='quiz')return;const pt=toStage(e);if(pt.y<560)return;audio();poke();
-  drag={x:pt.x,y:pt.y,p0:p,t:performance.now(),hist:[{x:pt.x,t:performance.now()}],moved:false};target=null;settled=false;v=0;touched=true;$('#dialHint').style.opacity=0;
+  drag={vel:0,x:pt.x,y:pt.y,p0:p,t:performance.now(),hist:[{x:pt.x,t:performance.now()}],moved:false};target=null;settled=false;v=0;touched=true;$('#dialHint').style.opacity=0;
   try{dialEl.setPointerCapture(e.pointerId)}catch(_){} }
 function dialMove(e){if(!drag)return;const pt=toStage(e);const dx=pt.x-drag.x;if(Math.abs(dx)>6)drag.moved=true;
   let np=drag.p0-dx/ARC; // rubber band
   if(np<0)np=-(1-1/(1+(-np)*.6))/.6*.6; if(np>6)np=6+(1-1/(1+(np-6)*.6));
-  p=np;const now=performance.now();drag.hist.push({x:pt.x,t:now});while(drag.hist.length>6)drag.hist.shift();}
+  p=np;const now=performance.now();const hl=drag.hist[drag.hist.length-1];if(hl&&now>hl.t)drag.vel=drag.vel*.6+Math.abs(pt.x-hl.x)/(now-hl.t)*1000/ARC*.4;drag.hist.push({x:pt.x,t:now});while(drag.hist.length>6)drag.hist.shift();}
 function dialUp(e){if(!drag)return;const pt=toStage(e);
   if(!drag.moved){ // tap to select
     const dx=pt.x-CX,dy=pt.y-CY;const ang=Math.atan2(dx,-dy);target=clamp(Math.round(p+ang/SP),0,6);v=0;
@@ -170,12 +206,14 @@ function physics(dt){
     if(Math.abs(target-p)<.002&&Math.abs(v)<.02){p=target;v=0;if(!settled){settled=true;onSettle();}}
   }
 }
-function onSettle(){if(intro){intro=0;return;}thump(.5);buzz(12);flash=1;ripples.push({t:0});}
+function onSettle(){if(intro){intro=0;return;}note(Math.round(p),.12);tone(NOTE[clamp(Math.round(p),0,6)]*1.5,.06,.4,.04);buzz(12);flash=1;ripples.push({t:0});}
 function haptics(now){
-  const tk=Math.floor(p*6+.0001);const ik=Math.round(p);
-  if(lastTickK!==null&&tk!==lastTickK){const sp=Math.abs(v)||1;if(now-lastSnd>22&&!intro){click(clamp(.07+sp*.012,.07,.22),4200,.006);lastSnd=now;}}
-  if(lastIntK!==null&&ik!==lastIntK&&ik>=0&&ik<=6){if(!intro){click(.32,2600,.014);buzz(6);}flash=Math.max(flash,.7);shake=1;}
+  const tk=Math.floor(p*3+.0001);const ik=Math.round(p);const sp=Math.abs(v);
+  // 천천히 돌릴 때만 잔눈금 '톡' (빠르면 바람결 레이어가 대신함)
+  if(lastTickK!==null&&tk!==lastTickK&&ik===lastIntK&&sp<4&&!intro&&now-lastSnd>60){tick(.05);lastSnd=now;}
+  if(lastIntK!==null&&ik!==lastIntK&&ik>=0&&ik<=6){if(!intro){note(ik,clamp(.13+sp*.004,.13,.18));lastSnd=now;buzz(6);}flash=Math.max(flash,.7);shake=1;}
   lastTickK=tk;lastIntK=ik;
+  spinUpdate(drag?Math.abs(drag.vel||0):sp);
 }
 function drawDial(now,dt){
   physics(dt);haptics(now);
@@ -475,6 +513,7 @@ $('#start').addEventListener('pointermove',e=>{const pt=toStage(e);touchX=(pt.x/
 /* ================= LOOP ================= */
 function loop(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(cur==='start'||cur==='wiping')drawStart(now);
+  if(cur!=='quiz'&&SPIN)spinUpdate(0);
   if(cur==='quiz'){drawDial(now,dt);idle+=dt;if(idle>60)goHome();}
   if(cur==='loading')drawLoad(now);
   if(cur==='result'){if(gbOpen){gbIdle-=dt;if(gbIdle<=0)goHome();}else{cdT-=dt;if(cdT<=0)goHome();}
