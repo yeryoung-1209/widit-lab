@@ -67,7 +67,7 @@ function detent(vol=.3){if(!AC)return;const t=AC.currentTime;
    - 눈금(2°)을 지날 때마다 정확한 시점에 예약 재생 → 빠르게 돌려도 고르게 이어지는 '드르르륵' */
 let CLK=null;
 function clickBuf(){if(CLK)return CLK;const sr=AC.sampleRate,n=Math.floor(sr*.045),b=AC.createBuffer(1,n,sr),d=b.getChannelData(0);
-  const modes=[[1250,.009,.85],[2150,.006,.6],[3450,.0035,.35],[520,.011,.55],[4900,.002,.15]]; // 금고 다이얼: 짧고 건조한 금속성 딸깍
+  const modes=[[1250,.009,.85],[2150,.006,.6],[3450,.0035,.35],[4900,.002,.15]]; // 금고 다이얼: 짧고 건조한 금속성 딸깍
   for(let i=0;i<n;i++){const t=i/sr;let v=0;for(const [f,tau,amp] of modes)v+=amp*Math.exp(-t/tau)*Math.sin(2*Math.PI*f*t);
     if(t<.0007)v+=(Math.random()*2-1)*(1-t/.0007)*1.1; d[i]=v*.4;}
   return CLK=b;}
@@ -82,8 +82,8 @@ function ratchet(dt){if(!AC){prevTP=p;return;}const TP=p*12; // 12 눈금 / 선�
   for(;dir>0?k<=end:k>=end;k+=dir){if(++cnt>24)break;const frac=Math.abs(k-a)/span;
     const major=((k%12)+12)%12===0&&k>=0&&k<=72;const inR=k>=0&&k<=72;
     const vol=(major?.55:.3)*(inR?1:.5)*clamp(1.1-per*.02,.65,1.1);
-    rclick(base+frac*dt,vol,major?.8:1);}}
-function latch(){if(!AC)return;const t=AC.currentTime+.005;rclick(t,.55,.74);rclick(t+.018,.2,1.15);}
+    rclick(base+frac*dt,vol,1);}}
+function latch(){if(!AC)return;const t=AC.currentTime+.005;rclick(t,.5,1);}
 function tone(f,dl=0,dur=.5,vol=.12,type='sine'){if(!AC)return;const t=AC.currentTime+dl;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05);}
 const chimeStart=()=>{tone(523.25,0,.6,.1);tone(783.99,.07,.7,.09);tone(1046.5,.14,.9,.07);};
