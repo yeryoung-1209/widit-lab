@@ -62,19 +62,28 @@ function detent(vol=.3){if(!AC)return;const t=AC.currentTime;
   const n=AC.createBufferSource();n.buffer=noise();const nf=AC.createBiquadFilter();nf.type='lowpass';nf.frequency.value=900;const ng=AC.createGain();
   ng.gain.setValueAtTime(vol*.35,t);ng.gain.exponentialRampToValueAtTime(.0001,t+.02);n.connect(nf);nf.connect(ng);ng.connect(master);n.start(t);n.stop(t+.03);}
 
-/* 다이얼 사운드: 천천히 → 선택지마다 부드러운 음 / 빠르게 → 끊김 없이 음높이가 따라 미끄러지는 글라이드 */
-const NOTE=[392,440,523.25,587.33,659.25,783.99,880];
-const noteAt=x=>{x=clamp(x,0,6);const i=Math.floor(x),f=x-i;return i>=6?NOTE[6]:NOTE[i]*Math.pow(NOTE[i+1]/NOTE[i],f);};
-let lastNoteT=0;
-function note(i,vol=.12){if(!AC)return;const t=AC.currentTime;if(t-lastNoteT<.11)return;lastNoteT=t;const f=NOTE[clamp(i,0,6)];
-  [[f,1,.45],[f*2,.12,.25]].forEach(([fr,m,d])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=fr;
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol*m,t+.018);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.03);});}
-let SPIN=null;
-function spinInit(){if(!AC||SPIN)return;const lp=AC.createBiquadFilter();lp.type='lowpass';lp.frequency.value=1400;const g=AC.createGain();g.gain.value=0;lp.connect(g);g.connect(master);
-  const o1=AC.createOscillator(),o2=AC.createOscillator(),g2=AC.createGain();o1.type='sine';o2.type='sine';g2.gain.value=.15;
-  o1.connect(lp);o2.connect(g2);g2.connect(lp);o1.start();o2.start();SPIN={g,o1,o2};}
-function spinUpdate(speed){if(!AC)return;spinInit();if(!SPIN)return;const t=AC.currentTime;const k=cur==='quiz'?clamp((speed-2.5)/8,0,1):0;
-  const f=noteAt(p);SPIN.o1.frequency.setTargetAtTime(f,t,.03);SPIN.o2.frequency.setTargetAtTime(f*2,t,.03);SPIN.g.gain.setTargetAtTime(k*.09,t,k>0?.05:.12);}
+/* 다이얼 사운드: 기계식 래칫 '드르르륵'
+   - 딸깍 하나 = 짧은 충격 → 플라스틱/금속 공진(감쇠 사인 여러 개). 미리 버퍼로 만들어 재생
+   - 눈금(2°)을 지날 때마다 정확한 시점에 예약 재생 → 빠르게 돌려도 고르게 이어지는 '드르르륵' */
+let CLK=null;
+function clickBuf(){if(CLK)return CLK;const sr=AC.sampleRate,n=Math.floor(sr*.045),b=AC.createBuffer(1,n,sr),d=b.getChannelData(0);
+  const modes=[[1250,.009,.85],[2150,.006,.6],[3450,.0035,.35],[520,.011,.55],[4900,.002,.15]]; // 금고 다이얼: 짧고 건조한 금속성 딸깍
+  for(let i=0;i<n;i++){const t=i/sr;let v=0;for(const [f,tau,amp] of modes)v+=amp*Math.exp(-t/tau)*Math.sin(2*Math.PI*f*t);
+    if(t<.0007)v+=(Math.random()*2-1)*(1-t/.0007)*1.1; d[i]=v*.4;}
+  return CLK=b;}
+function rclick(when,vol,rate){if(!AC)return;const s=AC.createBufferSource();s.buffer=clickBuf();s.playbackRate.value=rate*(1+(Math.random()-.5)*.04);
+  const g=AC.createGain();g.gain.value=vol*(.85+Math.random()*.3);s.connect(g);g.connect(master);s.start(Math.max(AC.currentTime,when));}
+let prevTP=null;
+function ratchet(dt){if(!AC){prevTP=p;return;}const TP=p*12; // 12 눈금 / 선택지 (금고 다이얼처럼 촘촘하게)
+  if(prevTP===null||intro){prevTP=TP;return;}
+  const a=prevTP,b=TP;prevTP=TP;if(Math.floor(a)===Math.floor(b))return;
+  const dir=b>a?1:-1;let k=dir>0?Math.floor(a)+1:Math.floor(a);const end=dir>0?Math.floor(b):Math.floor(b)+1;
+  const span=Math.abs(b-a);const per=Math.abs(b-a)/Math.max(dt,.001)/12;const base=AC.currentTime+.012;let cnt=0;
+  for(;dir>0?k<=end:k>=end;k+=dir){if(++cnt>24)break;const frac=Math.abs(k-a)/span;
+    const major=((k%12)+12)%12===0&&k>=0&&k<=72;const inR=k>=0&&k<=72;
+    const vol=(major?.55:.3)*(inR?1:.5)*clamp(1.1-per*.02,.65,1.1);
+    rclick(base+frac*dt,vol,major?.8:1);}}
+function latch(){if(!AC)return;const t=AC.currentTime+.005;rclick(t,.55,.74);rclick(t+.018,.2,1.15);}
 function tone(f,dl=0,dur=.5,vol=.12,type='sine'){if(!AC)return;const t=AC.currentTime+dl;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05);}
 const chimeStart=()=>{tone(523.25,0,.6,.1);tone(783.99,.07,.7,.09);tone(1046.5,.14,.9,.07);};
@@ -160,7 +169,7 @@ function setupQuestion(i,first){
   if(first)fill();else{qt.classList.add('out');setTimeout(fill,380);}
   $('#nextTxt').textContent=i===5?'Analyze':'Next';
   p=answers[i]!=null?answers[i]:3; p+= first?-5:4; v=0; target=answers[i]!=null?answers[i]:3; settled=false; intro=1;
-  lastTickK=Math.floor(p*3);lastIntK=Math.round(p);
+  lastTickK=Math.floor(p*3);lastIntK=Math.round(p);prevTP=null;
   updateProg();
 }
 function buildProg(){const pr=$('#prog');pr.querySelectorAll('.d,.a').forEach(n=>n.remove());
@@ -201,14 +210,15 @@ function physics(dt){
     if(Math.abs(target-p)<.002&&Math.abs(v)<.02){p=target;v=0;if(!settled){settled=true;onSettle();}}
   }
 }
-function onSettle(){if(intro){intro=0;return;}lastNoteT=0;note(Math.round(p),.11);buzz(12);flash=1;ripples.push({t:0});}
-function haptics(now){
+function onSettle(){if(intro){intro=0;return;}latch();buzz(12);flash=1;ripples.push({t:0});}
+function haptics(now,dt){
   const ik=Math.round(p);const sp=drag?Math.abs(drag.vel||0):Math.abs(v);
-  if(lastIntK!==null&&ik!==lastIntK&&ik>=0&&ik<=6){if(!intro&&sp<5){note(ik,.12);buzz(6);}flash=Math.max(flash,.7);shake=sp<5?1:.4;}
-  lastIntK=ik;spinUpdate(intro?0:sp);
+  ratchet(dt||.016);
+  if(lastIntK!==null&&ik!==lastIntK&&ik>=0&&ik<=6){if(!intro&&sp<5)buzz(6);flash=Math.max(flash,.7);shake=sp<5?1:.4;}
+  lastIntK=ik;
 }
 function drawDial(now,dt){
-  physics(dt);haptics(now);
+  physics(dt);haptics(now,dt);
   const q=D.QS[qi];const speed=Math.abs(v);
   // trail clear
   dc.globalCompositeOperation='source-over';
@@ -505,8 +515,7 @@ $('#start').addEventListener('pointermove',e=>{const pt=toStage(e);touchX=(pt.x/
 /* ================= LOOP ================= */
 function loop(now){const dt=Math.min(.05,(now-lastT)/1000);lastT=now;
   if(cur==='start'||cur==='wiping')drawStart(now);
-  if(cur!=='quiz'&&SPIN)spinUpdate(0);
-  if(cur==='quiz'){drawDial(now,dt);idle+=dt;if(idle>60)goHome();}
+    if(cur==='quiz'){drawDial(now,dt);idle+=dt;if(idle>60)goHome();}
   if(cur==='loading')drawLoad(now);
   if(cur==='result'){if(gbOpen){gbIdle-=dt;if(gbIdle<=0)goHome();}else{cdT-=dt;if(cdT<=0)goHome();}
     const n=Math.max(0,Math.ceil(cdT));const cd=$('#cdN');if(cd.textContent!=n)cd.textContent=n;$('#dockBar').style.width=(clamp(cdT/30,0,1)*100)+'%';}
