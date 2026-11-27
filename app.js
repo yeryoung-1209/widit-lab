@@ -21,8 +21,8 @@ function toStage(e){const r=stage.getBoundingClientRect();return{x:(e.clientX-r.
 function mkCanvas(c){c.width=W*DPR;c.height=H*DPR;c.style.width=W+'px';c.style.height=H+'px';const x=c.getContext('2d');x.setTransform(DPR,0,0,DPR,0,0);return x;}
 
 /* ---------- images ---------- */
-const IMG=[...Array(7)].map((_,i)=>{const im=new Image();im.src=`assets/type-${i+1}.png`;return im;});
-const ROBOT='assets/robot.png';
+const IMG=[...Array(7)].map((_,i)=>{const im=new Image();im.src=`assets/type-${i+1}.png?v=3`;return im;});
+const ROBOT='assets/robot.png?v=3';
 // alpha masks for dither
 const MASK=[];
 function buildMask(i){const im=IMG[i];if(!im.complete||!im.naturalWidth)return null;if(MASK[i])return MASK[i];
@@ -311,7 +311,7 @@ function buildResult(R){const T=D.TYPES[R.type],uv=R.uv,n=R.type;
   <div class="hero">
     <div class="top"><div class="logo">WIDIT</div><div class="match">Match<b><span id="mPct">0.0</span>%</b></div></div>
     <div class="orbit o2"></div><div class="orbit o1"></div>
-    <div class="hobj"><img src="assets/type-${n+1}.png" alt=""></div>
+    <div class="hobj"><img src="assets/type-${n+1}.png?v=3" alt=""></div>
     <div class="htxt"><div class="tn">Type ${String(n+1).padStart(2,'0')} / 07</div><h1>${T.name}</h1><div class="one">${T.one}</div><div class="tag">${T.tag}</div></div>
     <div class="scrollhint">Scroll<i></i></div>
   </div>
@@ -331,11 +331,11 @@ function buildResult(R){const T=D.TYPES[R.type],uv=R.uv,n=R.type;
     <div><h3><span class="sym">–</span>주의할 점</h3><ul>${T.cau.map(s=>`<li>${s}</li>`).join('')}</ul></div></div></div>
   <div class="sec blk rv"><div class="lab">Chemistry</div><div class="h2">함께 장보면 좋은 유형</div>
     <div class="chem"><div class="blob" style="left:20%;top:10px;width:420px;height:200px;background:#C7D5FF"></div><div class="blob" style="right:5%;bottom:0;width:300px;height:200px;background:#E6DCFF"></div>
-    ${mts.map((m,i)=>`<div class="glass"><img src="assets/type-${T.mt[i]+1}.png" alt=""><div><div class="r">${i?'Good Balance':'Best Match'}</div><div class="nm">${m.name}</div><div class="o">${m.one}</div></div></div>`).join('')}</div></div>
+    ${mts.map((m,i)=>`<div class="glass"><img src="assets/type-${T.mt[i]+1}.png?v=3" alt=""><div><div class="r">${i?'Good Balance':'Best Match'}</div><div class="nm">${m.name}</div><div class="o">${m.one}</div></div></div>`).join('')}</div></div>
   <div class="sec blk rv"><div class="lab">Widit for You</div><div class="h2">Widit은 이렇게 도와드립니다</div>
     <div class="widit"><img src="${ROBOT}" alt="">
     ${T.wf.map((w,i)=>`<div class="glass wf ${i?'b':'a'}"><div class="r">0${i+1}</div><h4>${w[0]}</h4><p>${w[1]}</p></div>`).join('')}</div></div>
-  <div class="sec blk rv"><div class="pcard"><div class="pc"><div class="pl"><span>WIDIT</span><span>${String(n+1).padStart(2,'0')} / 07</span></div><img src="assets/type-${n+1}.png" alt=""><div class="pn">${T.name}</div><div class="po">${T.one}</div></div>
+  <div class="sec blk rv"><div class="pcard"><div class="pc"><div class="pl"><span>WIDIT</span><span>${String(n+1).padStart(2,'0')} / 07</span></div><img src="assets/type-${n+1}.png?v=3" alt=""><div class="pn">${T.name}</div><div class="po">${T.one}</div></div>
     <div class="pt"><div class="lab">Photo Card</div><div class="h2">내 유형의 포토카드를<br>찾아보세요</div><p>전시장 곳곳에 일곱 가지 유형의 카드가 있습니다.<br>${T.name}의 카드를 찾아 가져가세요.</p></div></div></div>
   <div class="endpad"></div></div>`;}
 let cdT=0,cdLast=0,io=null;
