@@ -39,9 +39,11 @@ function noise(){if(noiseBuf)return noiseBuf;const b=AC.createBuffer(1,AC.sample
 function click(vol=.25,freq=3800,dur=.012){if(!AC)return;const t=AC.currentTime;const s=AC.createBufferSource();s.buffer=noise();
   const f=AC.createBiquadFilter();f.type='bandpass';f.frequency.value=freq;f.Q.value=2.5;const g=AC.createGain();
   g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);s.connect(f);f.connect(g);g.connect(master);s.start(t);s.stop(t+dur+.01);}
-function thump(vol=.55){if(!AC)return;const t=AC.currentTime;const o=AC.createOscillator(),g=AC.createGain();o.type='sine';
-  o.frequency.setValueAtTime(180,t);o.frequency.exponentialRampToValueAtTime(55,t+.09);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+.13);
-  o.connect(g);g.connect(master);o.start(t);o.stop(t+.15);click(vol*.5,2200,.018);}
+function thump(vol=.5){ // 스냅: 맑은 유리 '틱' (드럼 대신)
+  if(!AC)return;const t=AC.currentTime;
+  [[2637,.09,1],[3951,.06,.5],[5274,.035,.25]].forEach(([f,d,m])=>{const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.value=f;
+    g.gain.setValueAtTime(vol*.14*m,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.02);});
+  click(vol*.3,6000,.006);}
 function tone(f,dl=0,dur=.5,vol=.12,type='sine'){if(!AC)return;const t=AC.currentTime+dl;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;
   g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.05);}
 const chimeStart=()=>{tone(523.25,0,.6,.1);tone(783.99,.07,.7,.09);tone(1046.5,.14,.9,.07);};
@@ -251,21 +253,51 @@ function shapeD(ph,dx,dy){ // returns normalized distance (<1 inside)
   const t=ph; // 0..2
   let d;if(t<1){const k=ease(clamp((t-.75)/.25,0,1));d=lerp(el,Math.min(di,spike),k);}else{const k=ease(clamp((t-1.75)/.25,0,1));d=lerp(Math.min(di,spike),hx,k);}
   return d;}
+/* ---- loading: analytic sound engine ---- */
+let LA=null;
+function loadAudioStart(dur){if(!AC)return;const t=AC.currentTime;const out=AC.createGain();out.gain.setValueAtTime(0,t);out.gain.linearRampToValueAtTime(.05,t+.6);out.connect(master);
+  const f=AC.createBiquadFilter();f.type='lowpass';f.Q.value=7;f.frequency.setValueAtTime(180,t);f.frequency.exponentialRampToValueAtTime(2400,t+dur);f.connect(out);
+  const os=[55,55.4,110.3].map((fr,i)=>{const o=AC.createOscillator();o.type=i<2?'sawtooth':'triangle';o.frequency.value=fr;o.connect(f);o.start(t);return o;});
+  const lfo=AC.createOscillator(),lg=AC.createGain();lfo.frequency.value=5.5;lg.gain.value=140;lfo.connect(lg);lg.connect(f.frequency);lfo.start(t);
+  LA={out,os:[...os,lfo]};}
+function loadAudioStop(){if(!LA||!AC)return;const t=AC.currentTime;LA.out.gain.cancelScheduledValues(t);LA.out.gain.setValueAtTime(LA.out.gain.value,t);LA.out.gain.linearRampToValueAtTime(0,t+.5);
+  LA.os.forEach(o=>o.stop(t+.6));LA=null;}
+function blip(f,vol=.03,dur=.03,type='square'){if(!AC)return;const t=AC.currentTime;const o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.value=f;
+  g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.01);}
+function chirp(a=500,b=2600,dur=.2,vol=.07){if(!AC)return;const t=AC.currentTime;const o=AC.createOscillator(),g=AC.createGain();o.type='sine';
+  o.frequency.setValueAtTime(a,t);o.frequency.exponentialRampToValueAtTime(b,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur+.08);
+  o.connect(g);g.connect(master);o.start(t);o.stop(t+dur+.1);click(.12,5000,.01);}
+function ping(x){if(!AC)return;const f=900+ (x/W)*900;tone(f,0,.7,.08);tone(f*1.5,.03,.5,.04);click(.15,6500,.006);}
+const HI=[1760,1975.5,2349.3,2637,2960,3520,3951];
+
+/* ---- loading: visuals + interaction ---- */
+const LD=6.6,STG=2.2;
+let lRip=[],lLens={x:0,y:0,on:false,a:0},lStage=-1,lNextBlip=0,lAxShown=0,lCand=null;
+const lEl=$('#loading');
+lEl.addEventListener('pointerdown',e=>{if(cur!=='loading')return;audio();const pt=toStage(e);lRip.push({x:pt.x,y:pt.y,t:0});lLens.on=true;lLens.x=pt.x;lLens.y=pt.y;ping(pt.x);buzz(8);});
+lEl.addEventListener('pointermove',e=>{if(cur!=='loading'||!lLens.on)return;const pt=toStage(e);const d=Math.hypot(pt.x-lLens.x,pt.y-lLens.y);lLens.x=pt.x;lLens.y=pt.y;
+  if(d>18&&performance.now()-lNextBlip>30){blip(HI[Math.random()*7|0]*.5,.02,.02,'triangle');}});
+['pointerup','pointercancel','pointerleave'].forEach(ev=>lEl.addEventListener(ev,()=>lLens.on=false));
+const AXS=['PRICE','BRAND','CAREFUL','REVIEW','STYLE','IMPULSE'];
 function drawLoad(now){
-  const t=(now-lT0)/1000,dur=5.4;const prog=clamp(t/dur,0,1);const ph=clamp(t/1.8,0,2.999);
+  const t=(now-lT0)/1000;const prog=clamp(t/LD,0,1);const ph=clamp(t/STG,0,2.999);const dtl=Math.min(.05,(now-(drawLoad.last||now))/1000);drawLoad.last=now;
   lc.fillStyle='#000';lc.fillRect(0,0,W,H);
-  const cx=W/2,cy=H/2-10;
-  const stageN=Math.min(2,Math.floor(t/1.8));
+  const cx=W/2,cy=H/2-10;const stageN=Math.min(2,Math.floor(t/STG));
+  lRip=lRip.filter(r=>(r.t+=dtl)<1.6);lLens.a+=((lLens.on?1:0)-lLens.a)*Math.min(1,dtl*8);
   for(let j=0;j<ROWS;j++)for(let i=0;i<COLS;i++){
-    const x=i*CELL,y=j*CELL,dx=x+CELL/2-cx,dy=y+CELL/2-cy;
+    const x=i*CELL,y=j*CELL,px=x+CELL/2,py=y+CELL/2,dx=px-cx,dy=py-cy;
     const d=shapeD(ph,dx,dy);
     const rr=Math.pow(Math.pow(Math.abs(dx)/1.15,2.8)+Math.pow(Math.abs(dy),2.8),1/2.8);
     const hv=hsh(Math.abs(Math.round(dx/CELL)),Math.abs(Math.round(dy/CELL)));
-    let a=0,col='w',g;
+    let a=0,col='w',g=0;
     if(d<1){const edge=1-d;a=.35+.65*Math.min(1,edge*3);
       const pulse=.5+.5*Math.sin(t*6-rr/22);a*=.55+.45*pulse;col=d>.82?'w':(hv>.55?'b':'w');
       g=(hv*7+Math.floor(t*10+rr/30))%GL.length|0; if(hv<.18)a*=.35;}
     else{const wave=Math.cos(rr/26-t*4.2);if(wave>.55){a=(wave-.55)*1.9*Math.exp(-rr/620)*(hv>.35?1:.35);col=hv>.8?'b':'d';g=(hv*5|0)+2;}}
+    // touch ripples
+    for(const r of lRip){const dd=Math.hypot(px-r.x,py-r.y),R0=r.t*520,w=Math.abs(dd-R0);if(w<26){const k=(1-w/26)*(1-r.t/1.6);a=Math.max(a,k);col=k>.5?'w':'b';g=(hv*7+r.t*20)|0;}}
+    // lens
+    if(lLens.a>.02){const dd=Math.hypot(px-lLens.x,py-lLens.y);if(dd<150){const k=(1-dd/150)*lLens.a;a=Math.max(a,a+k*.8);col=k>.45?'w':'b';g=(hv*13+t*30)|0;}}
     if(a<.04)continue;
     lc.globalAlpha=Math.min(1,a);lc.drawImage(SPR[col][g%GL.length],x,y,CELL,CELL);
   }
@@ -273,13 +305,45 @@ function drawLoad(now){
   // scan line
   const sy=(t*420)%(H+200)-100;const gr=lc.createLinearGradient(0,sy-60,0,sy);gr.addColorStop(0,'rgba(36,71,245,0)');gr.addColorStop(1,'rgba(92,133,255,.22)');
   lc.fillStyle=gr;lc.fillRect(0,sy-60,W,60);
+  // ---- side readouts (small, English) ----
+  const uv=result?result.uv:[50,50,50,50,50,50];
+  lc.font='500 13px "Geist Mono",monospace';lc.textBaseline='middle';
+  const LX=88,LY=380;
+  if(stageN===0){ // streaming answer packets
+    for(let k=0;k<6;k++){const vis=clamp((t-k*.3)/.25,0,1);if(!vis)continue;lc.globalAlpha=vis*.85;
+      lc.fillStyle='rgba(255,255,255,.55)';lc.fillText(`Q${String(k+1).padStart(2,'0')}`,LX,LY+k*30);
+      lc.fillStyle='#7EA0FF';lc.fillText(`${(answers[k]??3)+1} / 07`,LX+52,LY+k*30);
+      lc.fillStyle='rgba(255,255,255,.35)';const hx=(hsh(k,Math.floor(t*14))*0xffffff|0).toString(16).padStart(6,'0');lc.fillText(hx,LX+130,LY+k*30);}
+  }else if(stageN===1){ // axes mapping
+    for(let k=0;k<6;k++){const vis=clamp((t-STG-k*.28)/.3,0,1);if(!vis)continue;lc.globalAlpha=vis;
+      lc.fillStyle='rgba(255,255,255,.6)';lc.fillText(AXS[k],LX,LY+k*30);
+      const val=uv[k]*ease(vis)/100;lc.fillStyle='#7EA0FF';lc.fillText(val.toFixed(2),LX+92,LY+k*30);
+      lc.fillStyle='rgba(255,255,255,.15)';lc.fillRect(LX+142,LY+k*30,120,1);lc.fillStyle='#fff';lc.fillRect(LX+142,LY+k*30-.5,120*val,2);}
+  }else{ // candidate matching
+    if(!lCand&&result){lCand=D.TYPES.map((T,i)=>{let s=0;T.v.forEach((x,k)=>s+=(x-uv[k])**2);return{i,d:Math.sqrt(s)};}).sort((a,b)=>a.d-b.d);}
+    (lCand||[]).forEach((c,k)=>{const vis=clamp((t-STG*2-k*.16)/.25,0,1);if(!vis)return;const best=k===0&&t>STG*2+1.4;lc.globalAlpha=vis*(best?1:(t>STG*2+1.4?.35:.75));
+      lc.fillStyle=best?'#fff':'rgba(255,255,255,.6)';lc.fillText(D.TYPES[c.i].name.replace('The ','').toUpperCase(),LX,LY+k*26);
+      lc.fillStyle=best?'#7EA0FF':'rgba(126,160,255,.7)';lc.fillText('d '+c.d.toFixed(1),LX+190,LY+k*26);
+      if(best){lc.strokeStyle='#7EA0FF';lc.lineWidth=1;lc.strokeRect(LX-10,LY-12,260,24);}});
+  }
+  lc.globalAlpha=1;
+  // right column: live sample counter
+  lc.textAlign='right';lc.fillStyle='rgba(255,255,255,.4)';lc.fillText('SAMPLES',W-88,LY);lc.fillStyle='#fff';lc.fillText(String(Math.floor(prog*48213)).padStart(5,'0'),W-88,LY+22);
+  lc.fillStyle='rgba(255,255,255,.4)';lc.fillText('CONFIDENCE',W-88,LY+62);lc.fillStyle='#7EA0FF';lc.fillText((prog*(result?result.match:90)).toFixed(1)+'%',W-88,LY+84);
+  lc.textAlign='left';
+  // labels
   const labels=['Reading behavior data','Mapping 6 axes','Matching shopper type'];
   $('#lLabel').textContent=prog>=1?'Matched':labels[stageN];$('#lStage').textContent=`0${stageN+1} / 03`;
   $('#lPct').textContent=String(Math.round(prog*100)).padStart(3,'0')+'%';$('#lBar').style.width=(prog*100)+'%';
-  if(Math.floor(t*12)!==drawLoad.k){drawLoad.k=Math.floor(t*12);if(prog<1)click(.04,6000,.004);}
-  if(prog>=1&&!lDone){lDone=true;chimeDone();buzz(20);setTimeout(()=>toResult(),700);}
+  // ---- sound design ----
+  if(stageN!==lStage){if(lStage>=0)chirp(400+stageN*300,1800+stageN*700);lStage=stageN;}
+  if(prog<1&&now>lNextBlip){const dens=[.09,.06,.045][stageN];lNextBlip=now+dens*1000*(.5+Math.random());
+    blip(HI[Math.random()*7|0]*(Math.random()<.3?2:1),.018+Math.random()*.012,.015+Math.random()*.02,Math.random()<.5?'square':'sine');}
+  if(stageN===1){const k=Math.floor((t-STG)/.28);if(k>=0&&k<6&&k>=lAxShown){lAxShown=k+1;const f=440*Math.pow(2,(uv[k]-50)/40);blip(f,.05,.05,'sine');setTimeout(()=>blip(f*1.5,.04,.05,'sine'),70);}}
+  if(stageN===2&&t>STG*2+1.4&&!drawLoad.lock){drawLoad.lock=1;thump(.6);tone(1318.5,.04,.6,.05);}
+  if(prog>=1&&!lDone){lDone=true;loadAudioStop();buzz(20);setTimeout(()=>toResult(),700);}
 }
-function toLoading(){show('loading');lT0=performance.now();lDone=false;result=score();}
+function toLoading(){show('loading');lT0=performance.now();lDone=false;result=score();lStage=-1;lAxShown=0;lCand=null;lRip=[];drawLoad.lock=0;drawLoad.last=0;audio();loadAudioStart(LD);}
 
 /* ================= SCORING ================= */
 function score(){const uv=answers.map(a=>10+15*a);let best=0,bd=1e9;
@@ -339,7 +403,7 @@ function buildResult(R){const T=D.TYPES[R.type],uv=R.uv,n=R.type;
     <div class="pt"><div class="lab">Photo Card</div><div class="h2">내 유형의 포토카드를<br>찾아보세요</div><p>전시장 곳곳에 일곱 가지 유형의 카드가 있습니다.<br>${T.name}의 카드를 찾아 가져가세요.</p></div></div></div>
   <div class="endpad"></div></div>`;}
 let cdT=0,cdLast=0,io=null;
-function toResult(){const sc2=$('#rScroll');sc2.innerHTML=buildResult(result);sc2.scrollTop=0;show('result');resetCD();
+function toResult(){chimeDone();const sc2=$('#rScroll');sc2.innerHTML=buildResult(result);sc2.scrollTop=0;show('result');resetCD();
   // count up match
   const m=result.match,t0=performance.now();(function f(n){const k=clamp((n-t0)/1600,0,1);const e=$('#mPct');if(e)e.textContent=(m*ease(k)).toFixed(1);if(k<1)requestAnimationFrame(f);})(t0);
   if(io)io.disconnect();
@@ -347,29 +411,51 @@ function toResult(){const sc2=$('#rScroll');sc2.innerHTML=buildResult(result);sc
     const ru=el.querySelector('.ru');if(ru)setTimeout(()=>ru.style.transform='scale(1)',150);
     el.querySelectorAll('.bar2 i').forEach(b=>b.style.width=b.dataset.w+'%');
     el.querySelectorAll('.n[data-v]').forEach(nn=>{const tv=+nn.dataset.v,t1=performance.now();(function g(x){const k=clamp((x-t1)/1300,0,1);nn.firstChild.nodeValue=Math.round(tv*ease(k));if(k<1)requestAnimationFrame(g);})(t1);});
-    click(.05,3000,.01);}),{root:sc2,threshold:.18});
+    }),{root:sc2,threshold:.18});
   sc2.querySelectorAll('.rv').forEach(e=>io.observe(e));
 }
 function resetCD(){cdT=30;}
 $('#rScroll').addEventListener('scroll',()=>{if(cur==='result')resetCD();},{passive:true});
-$('#homeBtn').addEventListener('click',()=>{audio();click(.25,2400,.015);goHome();});
-$('#gbBtn').addEventListener('click',()=>{audio();click(.25,2400,.015);openGB();});
+$('#homeBtn').addEventListener('click',()=>{goHome();});
+$('#gbBtn').addEventListener('click',()=>{openGB();});
 
 /* ================= GUESTBOOK ================= */
-const GBK='widit-guestbook-v1';
-const loadGB=()=>{try{return JSON.parse(localStorage.getItem(GBK)||'[]')}catch(e){return[]}};
-const saveGB=a=>{try{localStorage.setItem(GBK,JSON.stringify(a.slice(0,300)))}catch(e){}};
-const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function renderGB(fresh){const a=loadGB();const L=$('#gbList');
+// Supabase(REST)에 저장 · 오프라인일 땐 기기에 보관했다가 연결되면 자동 전송
+const CFG=window.WIDIT_CONFIG||{};
+const SB=CFG.supabaseUrl&&CFG.supabaseKey?{u:CFG.supabaseUrl.replace(/\/$/,'')+'/rest/v1/'+(CFG.table||'guestbook'),k:CFG.supabaseKey}:null;
+const GBK='widit-guestbook-v1',QK='widit-guestbook-queue';
+const lsGet=k=>{try{return JSON.parse(localStorage.getItem(k)||'[]')}catch(e){return[]}};
+const lsSet=(k,a)=>{try{localStorage.setItem(k,JSON.stringify(a.slice(0,300)))}catch(e){}};
+const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sbH=()=>({apikey:SB.k,Authorization:'Bearer '+SB.k,'Content-Type':'application/json'});
+async function sbList(){const r=await fetch(SB.u+'?select=message,name,type,created_at&order=created_at.desc&limit=120',{headers:sbH(),cache:'no-store'});
+  if(!r.ok)throw new Error(r.status);return (await r.json()).map(n=>({m:n.message,n:n.name,t:n.type,d:Date.parse(n.created_at)}));}
+async function sbInsert(n){const r=await fetch(SB.u,{method:'POST',headers:{...sbH(),Prefer:'return=minimal'},
+  body:JSON.stringify({message:n.m,name:n.n||null,type:n.t||null,device:CFG.deviceName||'ipad',created_at:new Date(n.d).toISOString()})});if(!r.ok)throw new Error(r.status);}
+async function flushQueue(){if(!SB)return;const q=lsGet(QK);if(!q.length)return;const left=[];
+  for(const n of q.reverse()){try{await sbInsert(n)}catch(e){left.unshift(n)}}lsSet(QK,left);}
+let gbCache=null;
+function renderGB(list,fresh){const L=$('#gbList');const pend=lsGet(QK);const all=[...(fresh?[fresh]:[]),...pend.filter(p=>!fresh||p.d!==fresh.d),...(list||[])];
+  const seen=new Set(),a=all.filter(n=>{const k=n.d+'|'+n.m;if(seen.has(k))return false;seen.add(k);return true;});
   L.innerHTML=a.length?a.map((n,i)=>`<div class="note ${fresh&&i===0?'new':''}"><p>${esc(n.m)}</p><div class="m"><span>${esc(n.n||'Visitor')}</span><span>${esc(n.t)}</span></div></div>`).join('')
   :'<div class="note"><p>첫 번째 방명록을 남겨주세요.</p><div class="m"><span>Widit</span><span></span></div></div>';}
+async function loadGB(){if(!SB){gbCache=lsGet(GBK);renderGB(gbCache);return;}
+  renderGB(gbCache||lsGet(GBK));
+  try{await flushQueue();gbCache=await sbList();lsSet(GBK,gbCache);if(gbOpen)renderGB(gbCache);}catch(e){}}
 let gbOpen=false;
-function openGB(){gbOpen=true;$('#gbType').textContent=result?D.TYPES[result.type].name:'Visitor';renderGB();$('#gb').classList.add('on');gbIdle=90;}
+function openGB(){gbOpen=true;$('#gbType').textContent=result?D.TYPES[result.type].name:'Visitor';$('#gb').classList.add('on');gbIdle=90;loadGB();}
 function closeGB(){gbOpen=false;$('#gb').classList.remove('on');document.activeElement&&document.activeElement.blur();resetCD();}
 $('#gbClose').addEventListener('click',closeGB);$('#gb .dim').addEventListener('click',closeGB);
-$('#gbSend').addEventListener('click',()=>{const m=$('#gbMsg').value.trim();if(!m){toast('메시지를 입력해 주세요');return;}
-  const a=loadGB();a.unshift({m,n:$('#gbName').value.trim(),t:result?D.TYPES[result.type].name.replace('The ',''):'',d:Date.now()});saveGB(a);
-  $('#gbMsg').value='';$('#gbName').value='';document.activeElement.blur();renderGB(true);chimeNext();toast('방명록이 남겨졌습니다. 고맙습니다!');});
+let sending=false;
+$('#gbSend').addEventListener('click',async()=>{if(sending)return;const m=$('#gbMsg').value.trim();if(!m){toast('메시지를 입력해 주세요');return;}
+  const n={m,n:$('#gbName').value.trim(),t:result?D.TYPES[result.type].name.replace('The ',''):'',d:Date.now()};
+  sending=true;$('#gbMsg').value='';$('#gbName').value='';document.activeElement.blur();
+  if(!SB){const a=lsGet(GBK);a.unshift(n);lsSet(GBK,a);gbCache=a;renderGB(a,null);toast('방명록이 남겨졌습니다. 고맙습니다!');sending=false;return;}
+  renderGB(gbCache,n);
+  try{await sbInsert(n);gbCache=[n,...(gbCache||[])];lsSet(GBK,gbCache);toast('방명록이 남겨졌습니다. 고맙습니다!');}
+  catch(e){const q=lsGet(QK);q.unshift(n);lsSet(QK,q);toast('저장했어요. 연결되면 자동으로 올라갑니다');}
+  sending=false;});
+addEventListener('online',flushQueue);setInterval(flushQueue,60000);setTimeout(flushQueue,3000);
 let gbIdle=90;
 function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),2200);}
 
@@ -403,5 +489,5 @@ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceW
 const qp=new URLSearchParams(location.search);
 if(qp.get('demo')==='result'){answers=[3,4,3,4,3,2];result=score();toResult();}
 if(qp.get('demo')==='quiz'){buildProg();show('quiz');setupQuestion(+(qp.get('q')||0),true);}
-if(qp.get('demo')==='loading'){answers=[3,4,3,4,3,2];show('loading');lT0=performance.now()-(+(qp.get('t')||0)*1000);lDone=true;result=score();}
+if(qp.get('demo')==='loading'){answers=[3,4,3,4,3,2];toLoading();lT0=performance.now()-(+(qp.get('t')||0)*1000);if(qp.get('hold'))lDone=true;}
 })();
