@@ -141,5 +141,6 @@ python3 -m http.server 8000
 | 날짜 | 바꾼 파일 | 바꾼 내용 | 배포 여부 |
 |---|---|---|---|
 | 2026-12-02 | index.html, sw.js | 전체 리디자인(시작·질문·로딩·결과 화면, 포토카드 인터랙션). 이제 index.html 한 파일에 폰트·이미지·스크립트가 모두 들어 있음 → style.css·app.js·data.js·config.js는 더 이상 쓰지 않음(방명록 Supabase 설정은 index.html 안 config 부분). sw.js 캐시 이름 widit-v6 | 배포 예정 |
+| 2026-12-02 | index.html, sw.js | 방명록 서버 연결: Supabase 프로젝트 widit-guestbook(bnmkucevatrkofmkdcyv), 공개용 publishable 키만 index.html config에 넣음. sw.js 캐시 widit-v7 | 배포 예정 |
 
 문의: 한예령 (원작자, 저장소 소유자)
