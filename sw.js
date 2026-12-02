@@ -1,5 +1,5 @@
 const C='widit-v6';
-const CORE=['./','index.html','style.css','data.js','app.js','manifest.webmanifest','config.js','assets/robot.png',...[1,2,3,4,5,6,7].map(i=>`assets/type-${i}.png`)];
+const CORE=['./','index.html','manifest.webmanifest'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(C).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;
